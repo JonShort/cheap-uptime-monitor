@@ -54,7 +54,7 @@ Use modern Go (1.22+) with the `provided.al2023` runtime.
 **Date:** 2026-01-31
 
 ### Context
-Need to store endpoint configuration (URLs, intervals, headers) in a way that's easy to update and secure.
+Need to store endpoint configuration (URLs, timeouts, headers) in a way that's easy to update and secure.
 
 ### Decision
 Store configuration as a JSON file in a private S3 bucket, accessible only by the Lambda function via IAM role.
@@ -185,15 +185,15 @@ Define what constitutes a "healthy" endpoint and how checks should behave.
 Balance between detection speed and cost/resource usage.
 
 ### Decision
-Default to 15-minute check intervals, configurable per endpoint (minimum TBD).
+Default to 15-minute check intervals, configured globally via Terraform (`check_interval_minutes`). All endpoints share the same interval.
 
 ### Rationale
 - 15 minutes is sufficient for most non-critical monitoring
 - Keeps Lambda invocation costs minimal
-- Configurable allows critical endpoints to be checked more frequently
+- A single global interval keeps scheduling simple, and can be shortened if faster detection is needed
 
 ### Consequences
-- Worst-case detection time is 15 minutes for default endpoints
+- Worst-case detection time is about 15 minutes at the default interval
 - More frequent checks increase costs linearly
 - EventBridge Scheduler supports cron expressions if needed
 

@@ -151,7 +151,6 @@ classDiagram
     class Endpoint {
         +string name
         +string url
-        +int interval_minutes
         +int timeout_seconds
         +Headers headers
     }

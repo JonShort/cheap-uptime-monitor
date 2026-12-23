@@ -100,6 +100,27 @@ The monitor tracks the last known health of each endpoint in `known-health.json`
 
 If the known health file is missing (first run or deleted), all endpoints start as UNKNOWN.
 
+## Onboarding an Endpoint
+
+This is a config-only change: no Go, Terraform or commit needed.
+
+1. Check the URL returns a direct 200 (no redirect) with the monitor's User-Agent:
+   `curl -sS -o /dev/null -A 'cheap-uptime-monitor/1.0' -w '%{http_code}\n' <url>`
+2. Compare `config/config.json` with the live copy first, as uploading replaces the whole file:
+   `aws s3 cp s3://cheap-uptime-monitor-config-bucket/config.json - | diff - config/config.json`
+3. Add the endpoint to `config/config.json`, then run `make upload-config`
+4. After the next scheduled run, check that the endpoint is `up` in `known-health.json`. A healthy new endpoint sends no email
+
+## Gotchas
+
+- **This repo is public.** `config/config.json` is gitignored because it holds real endpoints and possibly secret headers. Never commit it or copy its contents into docs
+- **Endpoint names are the health-tracking key.** Renaming one resets it to UNKNOWN; duplicate names share one status, and validation does not reject them
+- **Checks run one after another within a 60s Lambda timeout**, and known health is saved only at the end. If timeouts add up to 60s, the run is killed before saving: later endpoints go unchecked and DOWN alerts repeat. Keep the sum of `timeout_seconds` (default 30 each) under 60
+- **`interval_minutes` is ignored** if found in an older config. The interval is global, set in Terraform
+- **`last_checked` only updates when the status changes**, so an old value does not mean the monitor has stopped. Check the CloudWatch logs instead
+- **`terraform apply` without `-var="alert_email=..."` removes the email subscription**, as the variable defaults to empty. Pass it on every apply
+- **Tests abort with `missing LC_UUID load command`** on recent macOS with an older Go toolchain. Upgrade Go, or run `go test -ldflags=-linkmode=external ./...`
+
 ## Key Decisions
 
 All architectural decisions are documented in `Architecture/decision-records.md`. Key points:
